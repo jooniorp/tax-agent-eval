@@ -45,7 +45,7 @@ uv run pytest          # 단위 테스트 (모델 호출 없음)
 ```
 
 ### CI (GitHub Actions)
-`.github/workflows/ci.yml`: 푸시와 PR마다 `uv run pytest`(모델 호출 없음). `main` 푸시와 수동 실행에서는 이어서 **회귀 평가**를 돌린다. 고정한 8문항을 실제 모델에 물어 통과율이 85% 미만(8개 중 6개 이하)이면 실패시키고, 예상 비용이 $0.05를 넘으면 모델을 부르기 전에 중단한다. PR에서는 돌리지 않고, `ANTHROPIC_API_KEY` 저장소 비밀값이 없으면 평가를 건너뛴다. 같은 명령을 로컬에서 돌려 보려면 다음과 같다. 2026-11-19에 이 명령으로 8/8 통과(추정 $0.0048)를 확인했고, GitHub에서의 첫 실행은 아직 확인하지 않았다.
+`.github/workflows/ci.yml`: 푸시와 PR마다 `uv run pytest`(모델 호출 없음). `main` 푸시와 수동 실행에서는 이어서 **회귀 평가**를 돌린다. 고정한 8문항을 실제 모델에 물어 통과율이 85% 미만(8개 중 6개 이하)이면 실패시키고, 예상 비용이 $0.05를 넘으면 모델을 부르기 전에 중단한다. PR에서는 돌리지 않고, `ANTHROPIC_API_KEY` 저장소 비밀값이 없으면 평가를 건너뛴다. 같은 명령을 로컬에서 돌려 보려면 다음과 같다. 2026-11-19에 이 명령으로 8/8 통과(추정 $0.0048)를 확인했고, 같은 날 GitHub Actions에서도 `test`와 `eval`이 모두 성공했다.
 ```bash
 uv run eval --only card-01,rent-01,med-01,ask-01,edge-01,edge-02,multi-01,exact-01 --min-pass-rate 0.85 --max-estimated-cost 0.05
 ```
