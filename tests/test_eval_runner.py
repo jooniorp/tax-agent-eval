@@ -160,3 +160,19 @@ def test_the_cost_guard_stops_before_any_model_call(monkeypatch, tmp_path, capsy
     with pytest.raises(SystemExit) as stop:
         runner.main([*args, "--max-estimated-cost", "5"])
     assert stop.value.code == 2 and model.seen == []
+
+
+def test_the_judge_reads_only_the_answers_the_regex_rejects_and_does_not_change_the_verdict():
+    from tax_agent.evaluation.judge import Judge
+
+    reply = '{"correct": true, "reason": "오백삼십만 원 is 5,300,000"}'
+    judge_model = ScriptedModel(messages=iter([AIMessage(reply)]))  # one reply: a second call would fail
+    wrong_notation = "카드 소득공제는 오백삼십만 원입니다."  # the regex cannot read Korean numerals
+    result = runner.run_item(CARD_01, ScriptedModel(messages=iter(card_01_script(wrong_notation))), variant="calculator", judge=Judge(judge_model))
+    assert result["answer_ok"] is False and result["passed"] is False  # the verdict is the regex's
+    assert result["judge"] == {"ok": True, "reason": "오백삼십만 원 is 5,300,000"}
+    text = runner.format_report([result], "claude-haiku-5-5")
+    assert "판정 모델: 맞는 답이라고 봄" in text and "판정 모델이 맞다고 본 것 1건" in text and "합격 여부는 바꾸지 않았다" in text
+
+    ok = runner.run_item(CARD_01, ScriptedModel(messages=iter(card_01_script("카드 소득공제는 530만 원입니다."))), variant="calculator", judge=Judge(judge_model))
+    assert ok["passed"] and "judge" not in ok  # an accepted answer is not sent to the judge

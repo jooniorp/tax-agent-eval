@@ -18,6 +18,7 @@ from langchain_core.messages import AIMessage
 
 from tax_agent import tracing
 from tax_agent.agent import DEFAULT_VARIANT, VARIANTS, ask, build_agent, reasoning_tokens, token_totals
+from tax_agent.evaluation.judge import Judge
 from tax_agent.evaluation.scoring import Run, score_item
 from tax_agent.evaluation.timing import CallTimer
 from tax_agent.llm import estimate_cost_usd, get_model
@@ -44,8 +45,12 @@ def load_dataset(
     return items[:limit] if limit else items
 
 
-def run_item(item: dict, model, source=None, variant: str = DEFAULT_VARIANT) -> dict:
-    """Ask the agent every turn of one item and score it. A crash counts as a failed item."""
+def run_item(item: dict, model, source=None, variant: str = DEFAULT_VARIANT, judge: Judge | None = None) -> dict:
+    """Ask the agent every turn of one item and score it. A crash counts as a failed item.
+
+    With a `judge`, an answer the regex scoring rejects is also read by the judge model. Its opinion is
+    recorded under "judge" and shown in the report; it does not change the verdict.
+    """
     agent = build_agent(source or MockDataSource(), item["user"], model=model, variant=variant)
     messages, turn_ends, error = [], [], None
     timer = CallTimer()
@@ -76,10 +81,14 @@ def run_item(item: dict, model, source=None, variant: str = DEFAULT_VARIANT) -> 
     if error is not None:
         return {**result, "answer_ok": False, "rules_ok": False, "passed": False, "answer_detail": error, "checks": []}
     score = score_item(item, run, variant)
-    return {
+    scored = {
         **result, "answer_ok": score.answer_ok, "rules_ok": score.rules_ok, "passed": score.passed,
         "answer_detail": score.answer_detail, "checks": [asdict(c) for c in score.checks],
     }
+    if judge is not None and not score.answer_ok:
+        verdict = judge(item["turns"], item["expected"], run.answer())
+        scored["judge"] = {"ok": verdict.ok, "reason": verdict.reason}
+    return scored
 
 
 def summarize(results: list[dict]) -> dict:
@@ -115,6 +124,10 @@ def format_report(results: list[dict], model_name: str) -> str:
         lines.append(f"- {r['id']}")
         if not r["answer_ok"]:
             lines.append(f"    정답 불일치: {r['answer_detail']}")
+            if r.get("judge"):
+                j = r["judge"]
+                opinion = "맞는 답이라고 봄" if j["ok"] else "틀린 답이라고 봄" if j["ok"] is False else "판정 없음"
+                lines.append(f"    판정 모델: {opinion} ({j['reason']})")
         lines += [f"    규칙 실패 {c['name']}: {c['detail']}" for c in r["checks"] if not c["ok"]]
         lines.append(f"    답변: {r['answer'][:200]!r}")
     s = summarize(results)
@@ -134,6 +147,10 @@ def format_report(results: list[dict], model_name: str) -> str:
     lines.append(
         f"[비용·지연] 토큰 in/out {s['tokens_in']}/{s['tokens_out']} · 합계 {s['seconds']}s · 비용 {cost_text} (추정)" + thinking
     )
+    judged = [r for r in results if r.get("judge")]
+    if judged:
+        lines.append(f"[판정 모델] 정규식이 정답 불일치로 본 {len(judged)}건 중 판정 모델이 맞다고 본 것 "
+                     f"{sum(r['judge']['ok'] is True for r in judged)}건 (합격 여부는 바꾸지 않았다)")
     groups = sorted({r.get("group", "basic") for r in results})
     if len(groups) > 1:  # report each group on its own: the harder "exact" items should not hide in an average
         parts = []
@@ -157,6 +174,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--variant", choices=VARIANTS, default=DEFAULT_VARIANT, help=f"which agent to run (default: {DEFAULT_VARIANT})")
     parser.add_argument("--no-calculator", action="store_true", help="shorthand for --variant no_calculator")
     parser.add_argument("--no-save", action="store_true", help="do not write evals/results/<time>.json")
+    parser.add_argument("--judge", metavar="MODEL", help="also let this model read the answers the regex scoring rejects (opinion only, e.g. openai:gpt-6.2-sol)")
     parser.add_argument("--min-pass-rate", type=float, metavar="RATE",
                         help="regression gate: exit with status 1 when the share of passed items is below RATE (0-1)")
     parser.add_argument("--max-estimated-cost", type=float, metavar="USD",
@@ -176,9 +194,10 @@ def main(argv: list[str] | None = None) -> None:
         print(f"[eval] refused: the estimate is above the limit of ${args.max_estimated_cost:.4f} or unknown; no model was called")
         sys.exit(2)
 
+    judge = Judge(get_model(args.judge)) if args.judge else None
     results = []
     for item in items:
-        result = run_item(item, model, variant=variant)
+        result = run_item(item, model, variant=variant, judge=judge)
         results.append(result)
         print(f"  {item['id']:<10} {'PASS' if result['passed'] else 'FAIL'}  {result['seconds']}s", flush=True)
     tracing.flush()  # eval traces are sent to Langfuse when tracing is on

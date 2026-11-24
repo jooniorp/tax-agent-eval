@@ -37,6 +37,7 @@ graph LR
   subgraph pkg_evaluation["evaluation/"]
     tax_agent_evaluation_classify_eval["classify_eval"]
     tax_agent_evaluation_compare["compare"]
+    tax_agent_evaluation_judge["judge"]
     tax_agent_evaluation_runner["runner"]
     tax_agent_evaluation_scoring["scoring"]
     tax_agent_evaluation_sim_agent["sim_agent"]
@@ -74,7 +75,11 @@ graph LR
   tax_agent_evaluation_classify_eval --> tax_agent_transactions
   tax_agent_evaluation_compare --> tax_agent_evaluation_scoring
   tax_agent_evaluation_compare --> tax_agent_llm
+  tax_agent_evaluation_judge --> tax_agent_evaluation_compare
+  tax_agent_evaluation_judge --> tax_agent_evaluation_scoring
+  tax_agent_evaluation_judge --> tax_agent_llm
   tax_agent_evaluation_runner --> tax_agent_agent
+  tax_agent_evaluation_runner --> tax_agent_evaluation_judge
   tax_agent_evaluation_runner --> tax_agent_evaluation_scoring
   tax_agent_evaluation_runner --> tax_agent_evaluation_timing
   tax_agent_evaluation_runner --> tax_agent_llm
@@ -116,6 +121,7 @@ graph LR
 | `classify` | 거래 분류기. 분류기는 거래 목록을 받아 분류를 채워 돌려주는 함수다. `classify_rules`는 가맹점 이름의 키워드로 정하는 기준선(키워드가 없으면 카드·현금영수증은 일반, 이체는 분류 안 됨)이고, `LLMClassifier`는 서로 다른 (가맹점, 결제수단)마다 한 번 모델에게 묻고 기억한다. 답은 **줄 번호를 키로** 받는다(위치로 받으면 모델이 한 줄만 빼도 뒤가 전부 밀린다). 없거나 이상한 답은 분류 안 됨이다 | 구현됨 |
 | `evaluation.classify_eval` | `uv run sim-eval [--classifier rules|llm] [--users 50] [--obscure 0.15]`: 합성 사용자들의 거래를 분류기에 넣어 분류 정확도(분류별 재현율, 가장 많이 틀린 쌍)와, 틀린 분류가 카드 공제·월세·의료비 공제액에 주는 오차(원)를 잰다. 모델은 `--classifier llm`일 때만 부르고 실행 전에 예상 비용을 출력한다 | 구현됨 |
 | `evaluation.sim_agent` | `uv run sim-agent [--classifier rules|llm] [--users 20]`: 합성 사용자의 거래를 분류기로 라벨링하고 `TransactionDataSource`로 기본 에이전트에 붙여 카드·월세·의료비를 묻는다. 질문마다 T(정답 공제액), C(분류된 거래로 계산한 툴 값), A(에이전트가 답한 금액)를 비교해 오류를 층별로 가른다(분류 오류 = C와 T, 에이전트 오류 = A와 C). 사용자 정보는 프로필에 있어 되묻는 일이 없어야 한다. 모델은 에이전트 질문마다 부르고 실행 전에 예상 비용을 출력한다 | 구현됨 |
+| `evaluation.judge` | LLM-as-a-judge. `Judge`는 질문·정답 설명·최종 답변을 판정 모델에 주고 `{"correct": bool, "reason": ...}`를 받는다(깨진 응답은 판정 없음). `uv run eval-judge`는 판정 모델을 정규식과 비교해 잰다. A: 정답이 정해진 합성 사례(맞는 답의 금액 표기 바꾸기, 금액을 조금 틀리게 바꾸기, 다른 질문의 답 가져오기), B: 저장된 실제 답변에서 판정이 얼마나 어긋나는지와 어긋난 사례 목록. 판정 모델 기본은 답변 모델과 다른 `openai:gpt-6.2-sol`. `evaluation.runner`는 `--judge MODEL`일 때 정규식이 정답 불일치로 본 답변에만 이 판정을 불러 의견을 남긴다(합격 여부는 그대로) | 구현됨 |
 | `datasource` | `DataSource` 인터페이스(Protocol)와 `UserProfile`. 툴과 데이터 출처 사이의 경계 | 구현됨 |
 | `mock_api.source` | `MockDataSource`: 가상 사용자 29명(`user_a`~`user_y`, `user_sw1`~`user_sw6`)의 프로필·카드 사용액·월세·의료비. 사용자마다 평가 문항 하나를 위해 만들었다. 실연동 때 이 자리에 다른 구현이 들어온다 | 구현됨 (사용자 29명) |
 | `mock_api.deduction` | `calc_card_deduction`: 카드 소득공제를 규칙으로 계산한다. `calc_deduction` 툴의 실체이자 평가의 정답 생성기. 국세청 2025 귀속 책자 133쪽 ⑥·136~138쪽 기준. 문턱 차감 순서와 한도 정보(`base_limit`, `extra_deduction`)까지 돌려준다 | 구현됨 (카드) |

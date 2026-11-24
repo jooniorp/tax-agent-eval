@@ -22,6 +22,7 @@ eval = "tax_agent.evaluation.runner:main"
 eval-compare = "tax_agent.evaluation.compare:main"
 sim-eval = "tax_agent.evaluation.classify_eval:main"
 sim-agent = "tax_agent.evaluation.sim_agent:main"
+eval-judge = "tax_agent.evaluation.judge:main"
 
 [build-system]
 requires = ["hatchling"]
