@@ -51,6 +51,7 @@
 - 코드 작업 블록을 끝낼 때마다 `uv run python scripts/gen_arch.py`로 `docs/architecture.md`의 그래프를 갱신한다. 모듈이 늘거나 구조가 바뀌면 같은 파일의 설명(모듈별 역할·의존 규칙)도 고친다 (소유자 요청 2026-11-04).
 - 커밋은 소유자가 요청할 때만 한다. 커밋 메시지는 한국어 또는 영어 한 줄 요약 + 필요 시 본문.
 - 숫자(정확도·비용·지연)를 README에 쓸 때는 **어떤 명령으로 몇 건을 돌린 결과인지** 같이 적는다. 재현 안 되는 숫자는 쓰지 않는다.
+- 소유자가 묻고 답을 받은 **프로젝트 관련 질문**은 `docs/qa.md`에 날짜와 함께 한 항목씩 남긴다(결정이 된 것은 `docs/decisions.md`에 두고 `qa.md`에서는 가리킨다). 구직·개인 일정에 관한 질문은 이 저장소에 쓰지 않는다.
 - 답변과 문서는 한국어. 코드 식별자·주석은 영어.
 
 ## 파일 지도
@@ -61,4 +62,5 @@
 | `docs/research.md` | 사전 조사(도구 선택, 공제 항목, mock API, 평가 방식) |
 | `docs/decisions.md` | 설계 결정 기록 (ADR 축약형) |
 | `docs/architecture.md` | 구조 설명(손으로 씀) + 모듈 import 그래프(Mermaid). `gen:start`~`gen:end` 사이는 **자동 생성**이라 고치지 않는다 |
+| `docs/qa.md` | 소유자가 한 프로젝트 관련 질문과 답(날짜별). 개념 설명과 결정으로 가는 링크. 구직·개인 일정은 쓰지 않는다 |
 | `evals/dataset.jsonl` | 평가 문항 32개(기본 20 + 원 단위 6 + 길이 스윕 6, 기대 정답·규칙 검사). `uv run eval [--variant calculator|combined | --no-calculator]`(기본은 통합 툴 `combined`)가 실행하고 결과는 `evals/results/`(git 제외)에 쌓인다 |
