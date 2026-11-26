@@ -15,3 +15,6 @@ evals/results/
 # real personal financial / tax data and anything derived from it (downloads, exports, screenshots,
 # logs, answers). The repository is public: nothing real goes into it. See CLAUDE.md "B안".
 private/
+
+# text extracted from the NTS booklets by `uv run rag-ingest` (rebuilt from docs/sources/, not committed)
+data/corpus/

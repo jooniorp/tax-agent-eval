@@ -13,6 +13,7 @@ dependencies = [
     "langchain-openai>=1.7.4",
     "langfuse>=4.18.0",
     "langgraph>=1.2.20",
+    "pypdf>=7.1.1",
     "python-dotenv>=1.2.4",
 ]
 
@@ -23,6 +24,7 @@ eval-compare = "tax_agent.evaluation.compare:main"
 sim-eval = "tax_agent.evaluation.classify_eval:main"
 sim-agent = "tax_agent.evaluation.sim_agent:main"
 eval-judge = "tax_agent.evaluation.judge:main"
+rag-ingest = "tax_agent.rag.corpus:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -12,7 +12,7 @@
 3. **규칙 계산기** (`mock_api.deduction`·`mock_api.rent`·`mock_api.medical`): 카드 소득공제, 월세 세액공제, 의료비 세액공제를 규칙으로 계산한다. 평가의 정답을 만드는 코드이기도 하다.
 4. **에이전트** (`agent` + `llm` + `cli`): LangGraph로 만든 모델-툴 루프(`agent`), LLM을 만드는 한 곳(`llm`), 명령줄 진입점(`cli`).
 5. **트레이싱** (`tracing`): 실행을 Langfuse로 보낸다. 키가 없으면 꺼져 있다.
-6. **평가** (`evaluation.scoring` + `evaluation.runner`): 문항 32개(기본 20 + 원 단위 6 + 길이 스윕 6)를 실제 모델로 돌리고 채점한다. `uv run eval`, 대조군은 `uv run eval --no-calculator`, 통합 툴 에이전트는 `uv run eval --variant combined`, 저장된 결과의 비교는 `uv run eval-compare`, 합성 사용자로 거래 분류를 재는 것은 `uv run sim-eval`, 거래에서 에이전트 답까지 재는 것은 `uv run sim-agent`.
+6. **평가** (`evaluation.scoring` + `evaluation.runner`): 문항 32개(기본 20 + 원 단위 6 + 길이 스윕 6)를 실제 모델로 돌리고 채점한다. `uv run eval`, 대조군은 `uv run eval --no-calculator`, 통합 툴 에이전트는 `uv run eval --variant combined`, 저장된 결과의 비교는 `uv run eval-compare`, 합성 사용자로 거래 분류를 재는 것은 `uv run sim-eval`, RAG 코퍼스를 만드는 것은 `uv run rag-ingest`, 거래에서 에이전트 답까지 재는 것은 `uv run sim-agent`.
 
 에이전트는 `build_agent(source, user_id)`로 만들고(기본은 통합 툴 변형), 어떤 데이터 소스를 쓸지는 호출하는 쪽이 넘긴다(아래 "어떻게 이어지나"). 실행은 `uv run tax-agent "질문" --user user_a`다. 실제 모델(`claude-haiku-5-5`)로 문항 1을 1회 돌려 `compute_deduction` 한 번에 5,300,000원(530만 원)이 나오는 것을 확인했다(2026-11-18, 토큰 입력/출력 2,433/968, 약 $0.0007, 7.5초. 처음 단계별 툴로 확인한 2026-11-07 값은 툴 3개, 4,095/942, 약 $0.0009, 6.8초). 1회 관찰이라 정확도 수치는 아니다. 테스트는 가짜 모델로 연결만 검증한다. 평가는 `uv run eval`이 `evals/dataset.jsonl`의 32문항을 실제 모델로 돌린다(아래 "평가 흐름").
 
@@ -48,6 +48,9 @@ graph LR
     tax_agent_mock_api_medical["medical"]
     tax_agent_mock_api_rent["rent"]
     tax_agent_mock_api_source["source"]
+  end
+  subgraph pkg_rag["rag/"]
+    tax_agent_rag_corpus["corpus"]
   end
   tax_agent_agent --> tax_agent_combined_tools
   tax_agent_agent --> tax_agent_datasource
@@ -122,6 +125,7 @@ graph LR
 | `evaluation.classify_eval` | `uv run sim-eval [--classifier rules|llm] [--users 50] [--obscure 0.15]`: 합성 사용자들의 거래를 분류기에 넣어 분류 정확도(분류별 재현율, 가장 많이 틀린 쌍)와, 틀린 분류가 카드 공제·월세·의료비 공제액에 주는 오차(원)를 잰다. 모델은 `--classifier llm`일 때만 부르고 실행 전에 예상 비용을 출력한다 | 구현됨 |
 | `evaluation.sim_agent` | `uv run sim-agent [--classifier rules|llm] [--users 20]`: 합성 사용자의 거래를 분류기로 라벨링하고 `TransactionDataSource`로 기본 에이전트에 붙여 카드·월세·의료비를 묻는다. 질문마다 T(정답 공제액), C(분류된 거래로 계산한 툴 값), A(에이전트가 답한 금액)를 비교해 오류를 층별로 가른다(분류 오류 = C와 T, 에이전트 오류 = A와 C). 사용자 정보는 프로필에 있어 되묻는 일이 없어야 한다. 모델은 에이전트 질문마다 부르고 실행 전에 예상 비용을 출력한다 | 구현됨 |
 | `evaluation.judge` | LLM-as-a-judge. `Judge`는 질문·정답 설명·최종 답변을 판정 모델에 주고 `{"correct": bool, "reason": ...}`를 받는다(깨진 응답은 판정 없음). `uv run eval-judge`는 판정 모델을 정규식과 비교해 잰다. A: 정답이 정해진 합성 사례(맞는 답의 금액 표기 바꾸기, 금액을 조금 틀리게 바꾸기, 다른 질문의 답 가져오기), B: 저장된 실제 답변에서 판정이 얼마나 어긋나는지와 어긋난 사례 목록. 판정 모델 기본은 답변 모델과 다른 `openai:gpt-6.2-sol`. `evaluation.runner`는 `--judge MODEL`일 때 정규식이 정답 불일치로 본 답변에만 이 판정을 불러 의견을 남긴다(합격 여부는 그대로) | 구현됨 |
+| `rag.corpus` | RAG 평가의 코퍼스. `uv run rag-ingest`가 `docs/sources/`의 국세청 책자 PDF 두 개(신고안내 418쪽, 월세액 79쪽)를 쪽 단위 텍스트로 읽어 `data/corpus/pages.jsonl`(git 제외)에 쓴다. `Page`는 `pdf_page`(PDF 안의 위치, 1부터)와 `printed_page`(쪽에 인쇄된 번호, 표지·머리말·빈 쪽은 None)를 같이 가진다. 골드셋은 사람이 책자를 펴서 찾는 `printed_page`로 정답을 적고 `pdf_page`는 파일에서 찾는 용도다. `clean`(비표준 공백·깨진 글리프 제거), `split_header`(첫 4줄 안의 쪽번호 줄과 그 위의 러닝 헤더를 본문에서 뺀다. 번호는 `133`, `•• 35`, `34 ••` 형태), `is_readable`(글자가 깨진 표지 감지), `page_offset`(PDF 쪽 - 인쇄 쪽의 일정한 차이를 검증, 어긋난 쪽 목록). 텍스트 추출은 `pypdf` | 구현됨 |
 | `datasource` | `DataSource` 인터페이스(Protocol)와 `UserProfile`. 툴과 데이터 출처 사이의 경계 | 구현됨 |
 | `mock_api.source` | `MockDataSource`: 가상 사용자 29명(`user_a`~`user_y`, `user_sw1`~`user_sw6`)의 프로필·카드 사용액·월세·의료비. 사용자마다 평가 문항 하나를 위해 만들었다. 실연동 때 이 자리에 다른 구현이 들어온다 | 구현됨 (사용자 29명) |
 | `mock_api.deduction` | `calc_card_deduction`: 카드 소득공제를 규칙으로 계산한다. `calc_deduction` 툴의 실체이자 평가의 정답 생성기. 국세청 2025 귀속 책자 133쪽 ⑥·136~138쪽 기준. 문턱 차감 순서와 한도 정보(`base_limit`, `extra_deduction`)까지 돌려준다 | 구현됨 (카드) |
