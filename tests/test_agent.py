@@ -116,3 +116,20 @@ def test_a_provider_prefix_picks_the_openai_client_and_keeps_the_bare_id(monkeyp
     assert type(get_model("claude-haiku-5-5")).__name__ == "ChatAnthropic"
     with pytest.raises(ValueError):
         get_model("someone-else:some-model")
+
+
+def test_the_checked_agent_hears_the_warnings_and_only_it_has_the_rule_for_them():
+    from tax_agent.datasource import UserProfile
+    from tax_agent.transactions import Transaction
+    from tax_agent.validate import CheckedDataSource
+
+    rows = [Transaction("2025-03-01", 30_000, "가게", "credit", "general")] * 2
+    source = CheckedDataSource(UserProfile("u1", 60_000_000, False), rows)
+    seen = {}
+    for variant in ("checked", "combined"):
+        model = ScriptedModel(messages=iter([call("compute_deduction", {"user_id": "u1", "item": "card"}, "1"), AIMessage(content="끝")]))
+        messages = ask(build_agent(source, "u1", model=model, variant=variant), "카드 공제 얼마야?")
+        seen[variant] = (model.seen[0][0].content, next(m for m in messages if isinstance(m, ToolMessage)).content)
+    assert "data_warnings" in seen["checked"][0] and "data_warnings" not in seen["combined"][0]
+    assert '"data_warnings": ["possible duplicate' in seen["checked"][1]
+    assert "data_warnings" not in seen["combined"][1]  # the combined agent's tool does not use the source's warnings

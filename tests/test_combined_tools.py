@@ -38,3 +38,28 @@ def test_a_value_the_user_gave_overrides_the_profile_and_errors_are_plain_except
         compute("user_z", "card")  # unknown user
     with pytest.raises(ValueError):
         compute("user_a", "education")  # not supported
+
+
+class WarningSource(MockDataSource):
+    """The mock data with something to say about the card rows only."""
+
+    def data_warnings(self, user_id, item, year):
+        return ["possible duplicate: x"] if item == "card" else []
+
+
+def test_warnings_are_added_only_when_asked_for_and_only_when_there_are_some():
+    plain = build_combined_tools(WarningSource())["compute_deduction"]
+    warned = build_combined_tools(WarningSource(), warn=True)["compute_deduction"]
+    assert "data_warnings" not in plain("user_a", "card")  # the default agent is not told
+    assert warned("user_a", "card")["data_warnings"] == ["possible duplicate: x"]
+    assert "data_warnings" not in warned("user_j", "rent")  # nothing to say about rent
+    assert {k: v for k, v in warned("user_a", "card").items() if k != "data_warnings"} == plain("user_a", "card")  # same amounts
+
+
+def test_a_source_without_warnings_gives_the_same_result_with_or_without_warn():
+    assert build_combined_tools(MockDataSource(), warn=True)["compute_deduction"]("user_a", "card") == compute("user_a", "card")
+
+
+def test_only_the_warning_variant_describes_data_warnings_to_the_model():
+    assert "data_warnings" not in build_combined_tools(MockDataSource())["compute_deduction"].__doc__
+    assert "data_warnings" in build_combined_tools(MockDataSource(), warn=True)["compute_deduction"].__doc__

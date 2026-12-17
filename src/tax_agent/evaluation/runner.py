@@ -28,7 +28,7 @@ from tax_agent.mock_api.source import MockDataSource
 # Measured on the three-variant batch of 2026-11-14 (34 questions per pass of the 32 items), rounded up:
 # calculator 6.9k / 0.86k, no_calculator 6.2k / 1.12k, combined 2.4k / 0.67k. An item's input grows with
 # every tool round, so the step-by-step agents cost more input. Re-measure when the prompt or the tools change.
-EST_TOKENS_PER_TURN = {"calculator": (7_000, 900), "no_calculator": (6_500, 1_150), "combined": (2_500, 700)}
+EST_TOKENS_PER_TURN = {"calculator": (7_000, 900), "no_calculator": (6_500, 1_150), "combined": (2_500, 700), "checked": (2_700, 800)}
 RESULTS_DIR = Path("evals/results")
 
 
@@ -134,7 +134,7 @@ def format_report(results: list[dict], model_name: str) -> str:
     cost = estimate_cost_usd(model_name, s["tokens_in"], s["tokens_out"])
     cost_text = f"~${cost:.4f}" if cost is not None else "n/a"
     variant = results[0]["variant"] if results else "calculator"
-    label = {"no_calculator": "대조군(계산기 없음)", "combined": "에이전트(통합 툴 1개)"}.get(variant, "에이전트(계산기 툴)")
+    label = {"no_calculator": "대조군(계산기 없음)", "combined": "에이전트(통합 툴 1개)", "checked": "에이전트(통합 툴 + 데이터 경고)"}.get(variant, "에이전트(계산기 툴)")
     lines.append(
         f"\n[요약 · {label}] 정답 일치 {s['answer_ok']}/{s['items']} · 규칙 {s['rules_ok']}/{s['rules_n']} · "
         f"**전체 통과 {s['passed']}/{s['items']}**"

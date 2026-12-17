@@ -61,6 +61,18 @@ class Case:
         return self.error is None and states(self.answer, self.tool)
 
 
+def ask_case(agent, seed: int, topic: str, truth: int, tool: int) -> Case:
+    """Ask the agent the question of `topic` and record T (`truth`), C (`tool`) and what it answered."""
+    started = time.perf_counter()
+    try:
+        messages = ask(agent, QUESTIONS[topic])
+        answer, error = messages[-1].text, None
+        tokens_in, tokens_out = token_totals(messages)
+    except Exception as e:  # e.g. the step limit; the run goes on with the next question
+        answer, error, tokens_in, tokens_out = "", f"{type(e).__name__}: {e}", 0, 0
+    return Case(seed, topic, truth, tool, answer, tokens_in, tokens_out, time.perf_counter() - started, error)
+
+
 def run_cases(model, users: list[SimUser], labeled: list[list], topics=TOPICS) -> list[Case]:
     """Ask the default agent every topic of every user. `labeled[i]` are the classified rows of users[i]."""
     cases = []
@@ -68,15 +80,7 @@ def run_cases(model, users: list[SimUser], labeled: list[list], topics=TOPICS) -
         truth, tool = deductions(user, user.transactions), deductions(user, rows)
         agent = build_agent(TransactionDataSource(user.profile, rows), user.profile.user_id, model=model)
         for topic in topics:
-            started = time.perf_counter()
-            try:
-                messages = ask(agent, QUESTIONS[topic])
-                answer, error = messages[-1].text, None
-                tokens_in, tokens_out = token_totals(messages)
-            except Exception as e:  # e.g. the step limit; the run goes on with the next question
-                answer, error, tokens_in, tokens_out = "", f"{type(e).__name__}: {e}", 0, 0
-            cases.append(Case(user.seed, topic, truth[topic], tool[topic], answer, tokens_in, tokens_out,
-                              time.perf_counter() - started, error))
+            cases.append(ask_case(agent, user.seed, topic, truth[topic], tool[topic]))
     return cases
 
 

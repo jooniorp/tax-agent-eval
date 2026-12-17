@@ -20,7 +20,15 @@ TAX_YEAR = 2025
 ITEMS = ("card", "rent", "medical")
 
 
-def build_combined_tools(source: DataSource) -> dict[str, Callable[..., dict]]:
+WARNINGS_NOTE = """
+        If the result has "data_warnings", rows of the data look wrong (a possible duplicate, an unusual
+        amount, a missing monthly payment). The amount is still what the rules give for the data as it is."""
+
+
+def build_combined_tools(source: DataSource, warn: bool = False) -> dict[str, Callable[..., dict]]:
+    """`warn`: add the source's `data_warnings` for the item to the result (the "checked" agent). A source
+    without that method (the mock) has none, so the result is the same as without `warn`."""
+
     def compute_deduction(
         user_id: str, item: str, gross_salary: int | None = None, homeless_household_head: bool | None = None
     ) -> dict:
@@ -57,6 +65,9 @@ def build_combined_tools(source: DataSource) -> dict[str, Callable[..., dict]]:
             data = source.get_medical_expenses(user_id, TAX_YEAR)
             result = asdict(calc_medical_credit(salary, data))
         inputs = {**asdict(data), **({"homeless_household_head": homeless} if item == "rent" else {})}
-        return {"item": item, "gross_salary": salary, **result, "inputs": inputs}
+        warnings = source.data_warnings(user_id, item, TAX_YEAR) if warn and hasattr(source, "data_warnings") else []
+        return {"item": item, "gross_salary": salary, **result, "inputs": inputs, **({"data_warnings": warnings} if warnings else {})}
 
+    if warn:
+        compute_deduction.__doc__ += WARNINGS_NOTE
     return {"compute_deduction": compute_deduction}

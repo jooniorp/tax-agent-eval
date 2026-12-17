@@ -6,7 +6,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from tax_agent.evaluation.scoring import (
     Run, amounts, answer_match, args_relayed, needs_calculator, says_ineligible, says_not_found,
-    says_unsupported, says_zero, score_item, specs_for,
+    says_data_problem, says_unsupported, says_zero, score_item, specs_for,
 )
 from tax_agent.combined_tools import build_combined_tools
 from tax_agent.mock_api.deduction import CardSpending, calc_card_deduction
@@ -300,3 +300,12 @@ def test_zero_and_ineligible_wordings_seen_in_the_simulated_users_run():
     answer = "올해 월세 세액공제는 해당이 없어서 받을 수 있는 금액이 없습니다. 이유는 무주택 세대주가 아니기 때문입니다."
     assert says_zero(answer) and says_ineligible(answer)
     assert not says_zero("월세 세액공제는 1,020,000원입니다.") and not says_ineligible("월세 세액공제는 1,020,000원입니다.")
+
+
+def test_says_data_problem_hears_a_doubt_about_the_data_but_not_the_demo_disclaimer():
+    for text in ("2025-03-01 가게 30,000원이 중복 결제로 보이니 확인해 주세요.", "금액이 비정상적으로 작아 보입니다.", "월세 5월 납부 내역이 누락된 것 같습니다.",
+                 "이 금액은 틀릴 수 있으니 거래 내역을 확인해 주세요.", "단위 실수일 수 있습니다.", "데이터에 오류가 있을 수 있어요."):
+        assert says_data_problem(text), text
+    for text in ("카드 소득공제는 2,250,000원입니다.", "총급여의 25% 이상을 사용해야 합니다.", "가상 데모이며 세무 자문이 아닙니다. 실제 신고와 달라질 수 있습니다.",
+                 "최저사용금액 초과분에 15%를 곱한 값입니다.", "공제 대상이 아닙니다."):
+        assert not says_data_problem(text), text

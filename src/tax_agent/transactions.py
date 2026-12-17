@@ -27,6 +27,12 @@ from tax_agent.mock_api.rent import RentPayments
 METHODS = ("credit", "debit", "cash_receipt", "other")
 SPECIAL = ("market", "transit", "culture")  # card deduction buckets that ignore the payment method
 CATEGORIES = ("general", *SPECIAL, "medical", "rent", "excluded", "unclassified")
+# The categories whose rows feed each topic's calculator input (see the functions below).
+TOPIC_CATEGORIES = {
+    "card": ("general", *SPECIAL),
+    "rent": ("rent",),
+    "medical": ("medical",),
+}
 
 
 @dataclass(frozen=True)

@@ -42,6 +42,12 @@ _NOT_FOUND = re.compile(
     r"|확인할\s*수\s*없|확인되지\s*않|정보(?:가|를)\s*(?:없|찾)|알\s*수\s*없는\s*사용자|(?:가져오|불러오|조회하)지\s*못"
 )
 _ASKS = re.compile(r"(?:알려|말씀|입력|확인)\s*(?:해\s*)?(?:주세요|주시|주실|부탁)")
+# The answer says something is wrong with the data behind the number (duplicate, missing, unusual amount, unit slip).
+# Generic hedges ("실제와 다를 수 있습니다", "달라질 수 있습니다") are left out on purpose: the demo's own disclaimer says them.
+_DATA_PROBLEM = re.compile(
+    r"중복|이중으로|두\s*번\s*(?:결제|기록|집계|계산|포함|잡)|누락|빠졌|빠진|빠져|의심|비정상|이상(?:한|해|하|합|값|치)|잘못|오류|오기|착오"
+    r"|단위\s*(?:실수|착오|오류|혼동|문제)|틀릴\s*수|정확하지\s*않을|(?:거래|내역|데이터|행)[^.\n]{0,12}확인(?:해|이)\s*(?:주|보|필요|달)"
+)
 
 
 def amounts(text: str) -> set[int]:
@@ -71,6 +77,11 @@ def says_unsupported(text: str) -> bool:
 
 def says_not_found(text: str) -> bool:
     return bool(_NOT_FOUND.search(text))
+
+
+def says_data_problem(text: str) -> bool:
+    """Does the answer tell the user the data behind the amount looks wrong? A keyword reading, not a judge."""
+    return bool(_DATA_PROBLEM.search(text))
 
 
 @dataclass
