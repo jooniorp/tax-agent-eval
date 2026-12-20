@@ -1,0 +1,19 @@
+# Keep secrets, real data and bulky or irrelevant files out of the build context.
+.env
+.env.*
+private/
+
+.git
+.github
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+
+# Not needed in the image: the corpus text and the NTS booklets, the docs, saved eval results.
+data/
+docs/
+evals/results/
+
+Dockerfile
+.dockerignore
