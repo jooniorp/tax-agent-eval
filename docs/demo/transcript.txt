@@ -1,0 +1,36 @@
+%% captured 2026-12-20 from the tax-agent-eval image; command paths are shortened to $PWD
+%% scene
+$ docker run --rm -v "$PWD/.env:/app/.env:ro" tax-agent-eval tax-agent "올해 카드 소득공제 얼마나 받을 수 있어?" --user user_a
+[tool calls]
+  compute_deduction {"user_id": "user_a", "item": "card"}
+
+[answer]
+올해 카드 소득공제는 **530만 원**으로 계산됩니다.
+
+- **최소 사용금액**: 총급여 6,800만 원의 25%인 **1,700만 원**을 먼저 넘어야 공제가 시작됩니다.
+- **공제 계산**: 최소 사용금액을 넘은 사용액에 공제율을 적용하면 **635만 원**입니다.
+- **한도 적용**: 기본 한도 300만 원에 추가 한도 230만 원(전통시장, 대중교통, 문화비 등 추가 공제 항목 사용분)을 더한 **530만 원**이 한도입니다. 공제율 적용액이 이 한도를 넘으므로 최종 공제액은 530만 원입니다.
+
+이 결과는 가상의 데모 데이터로 계산한 것이며, 실제 세무 신고에 대한 조언이 아닙니다.
+
+[stats] model=claude-haiku-5-5 time=6.0s tokens in/out=2433/792 cost=~$0.0006 (estimate) tracing=on
+%% scene
+$ docker run --rm -v "$PWD/.env:/app/.env:ro" tax-agent-eval eval --only card-01,rent-01,med-01 --no-save
+[eval] 3 items, 3 questions | model=claude-haiku-5-5 | variant=combined | dataset=evals/dataset.jsonl
+[eval] estimated cost of this run: ~$0.0018
+  card-01    PASS  5.49s
+  rent-01    PASS  2.63s
+  med-01     PASS  4.95s
+
+id          정답   규칙   통과      시간  툴 호출
+card-01     O    O    O     5.5s  compute_deduction
+rent-01     O    O    O     2.6s  compute_deduction
+med-01      O    O    O     5.0s  compute_deduction
+
+[요약 · 에이전트(통합 툴 1개)] 정답 일치 3/3 · 규칙 3/3 · **전체 통과 3/3**
+[비용·지연] 토큰 in/out 7259/1857 · 합계 13.1s · 비용 ~$0.0017 (추정) · 추론 토큰 730(출력의 39%) · 모델 호출 6회 · 모델 시간 12.6s
+%% scene
+$ docker run --rm tax-agent-eval fault-eval | tail -3
+공제액이 바뀌었는데 예상한 검사의 경고가 없던 사례(조용한 오류): 94/253
+예상 밖 검사의 새 경고가 붙은 사례: unit 21
+깨끗한 내보내기의 경고(오탐): 사용자 50명 중 6명, 경고 6건 (duplicate 6)

@@ -67,5 +67,6 @@
 | `docs/devlog.md` | 개발 이력: 시간 순으로 선택의 이유와 연결을 잇는다(왜 중심). 블록이 끝날 때마다 이어 쓴다 |
 | `docs/troubleshooting.md` | 겪은 문제 기록: 증상 / 원인 / 해결 / 왜 이 해결인가 / 막는 장치 |
 | `docs/qa.md` | 소유자가 한 프로젝트 관련 질문과 답(날짜별). 개념 설명과 결정으로 가는 링크. 구직·개인 일정은 쓰지 않는다 |
+| `scripts/capture_demo.py`, `scripts/make_demo_gif.py`, `docs/demo/transcript.txt`, `docs/img/demo.gif` | 데모 GIF: 컨테이너에서 실제 명령을 돌려 출력을 저장하고(캡처) 그 출력을 타이핑 애니메이션으로 다시 그린다(녹화 아님, GIF 안에도 그렇게 표시). Pillow는 선택 그룹 `demo` |
 | `Dockerfile`, `.dockerignore` | 에이전트·평가·테스트를 컨테이너로 돌리는 이미지(마일스톤 6). 키는 이미지에 넣지 않고 `.env`를 읽기 전용으로 마운트한다 |
 | `evals/dataset.jsonl` | 평가 문항 32개(기본 20 + 원 단위 6 + 길이 스윕 6, 기대 정답·규칙 검사). `uv run eval [--variant calculator|combined | --no-calculator]`(기본은 통합 툴 `combined`)가 실행하고 결과는 `evals/results/`(git 제외)에 쌓인다 |
