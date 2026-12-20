@@ -40,7 +40,7 @@
 - Python 3.10 (로컬 설치 버전), 패키지 관리 `uv`
 - 에이전트: LangGraph (확정 2026-11-04)
 - LLM: Anthropic API. 기본 모델 `claude-haiku-5-5` **확정** (소유자 2026-11-19, 근거는 `docs/decisions.md` 2026-11-19). 모델 비교용 두 번째 모델은 `openai:gpt-6.2-sol`
-- 관측성: Langfuse (확정 2026-10-27, Cloud 무료로 시작)
+- 관측성: Langfuse (확정 2026-10-27, Cloud 무료로 시작). 셀프호스트는 `deploy/langfuse/`(마일스톤 6, 2026-12-21 확인): 코드는 그대로고 `.env`의 `LANGFUSE_BASE_URL`과 키만 바꾼다
 - 테스트: pytest
 
 ## 작업 방식 (Claude Code에게)
@@ -68,5 +68,6 @@
 | `docs/troubleshooting.md` | 겪은 문제 기록: 증상 / 원인 / 해결 / 왜 이 해결인가 / 막는 장치 |
 | `docs/qa.md` | 소유자가 한 프로젝트 관련 질문과 답(날짜별). 개념 설명과 결정으로 가는 링크. 구직·개인 일정은 쓰지 않는다 |
 | `scripts/capture_demo.py`, `scripts/make_demo_gif.py`, `docs/demo/transcript.txt`, `docs/img/demo.gif` | 데모 GIF: 컨테이너에서 실제 명령을 돌려 출력을 저장하고(캡처) 그 출력을 타이핑 애니메이션으로 다시 그린다(녹화 아님, GIF 안에도 그렇게 표시). Pillow는 선택 그룹 `demo` |
+| `deploy/langfuse/` | Langfuse 셀프호스트: 줄인 `docker-compose.yml`과 무작위 비밀값을 만드는 `make_env.py`. 비밀값 파일 `deploy/langfuse/.env`는 git 제외, 이미지에도 넣지 않는다 |
 | `Dockerfile`, `.dockerignore` | 에이전트·평가·테스트를 컨테이너로 돌리는 이미지(마일스톤 6). 키는 이미지에 넣지 않고 `.env`를 읽기 전용으로 마운트한다 |
 | `evals/dataset.jsonl` | 평가 문항 32개(기본 20 + 원 단위 6 + 길이 스윕 6, 기대 정답·규칙 검사). `uv run eval [--variant calculator|combined | --no-calculator]`(기본은 통합 툴 `combined`)가 실행하고 결과는 `evals/results/`(git 제외)에 쌓인다 |

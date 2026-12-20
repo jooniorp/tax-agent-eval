@@ -200,6 +200,34 @@
 - **해결**: `demo`라는 별도 선택 그룹에 넣고 GIF를 만들 때만 `uv run --group demo`로 쓴다. 그리기 함수가 Pillow를 함수 안에서만 import하게 해서, Pillow 없이도 스크립트를 import해 순수 함수 테스트가 돈다.
 - **막는 장치**: 그리기 테스트는 `pytest.importorskip("PIL")`로 Pillow가 없으면 건너뛴다.
 
+### H1. Langfuse 셀프호스트: ClickHouse가 호스트 포트 8123을 열지 못해 `compose up`이 중단됨
+- **증상**: `docker compose up -d`가 `ports are not available: exposing port TCP 127.0.0.1:8123 ... listen tcp4 127.0.0.1:8123: ... invalid pointer address ...`로 멈추고, ClickHouse에 의존하는 웹·워커가 시작되지 않았다. 같은 파일의 Postgres(5432)와 Redis(6379) 포트 열기는 성공했다.
+- **원인**: 확인하지 못했다. 8123은 Windows의 제외 포트 범위(`netsh interface ipv4 show excludedportrange`)에 없었고 다른 프로그램이 쓰는 것도 아니었다(8123은 listen 목록에 없음). Docker Desktop의 포트 연결 쪽 문제로 보이지만 추측이다.
+- **해결**: 컨테이너 포트를 호스트로 열지 않았다. 웹 화면(3000)과 MinIO(9090, 브라우저가 미디어를 올리는 곳)만 `127.0.0.1`로 열고, ClickHouse·Redis·Postgres·워커·MinIO 콘솔은 compose 내부 네트워크로만 통신한다. 그 뒤 여섯 서비스가 모두 올라왔고 `/api/public/health`가 4.101.0을 돌려줬다.
+- **왜 이 해결인가**: 공식 파일이 데이터베이스 포트를 호스트로 여는 것은 디버깅 편의다. 서비스끼리는 내부 네트워크 이름(`clickhouse:8123` 등)으로 통신하므로 호스트 포트는 필요 없다. 원인 모를 포트 하나를 우회해 맞추는 것(다른 포트 번호로 바꾸기)보다, 필요 없는 포트를 닫는 쪽이 노출 면적도 줄이고 로컬 Postgres 등과 포트가 겹치는 일도 없앤다.
+- **막는 장치**: `tests/test_langfuse_deploy.py`가 호스트로 열리는 서비스가 웹과 MinIO뿐이고 모두 `127.0.0.1`인지 확인한다. 아직 사람이 데이터베이스를 직접 들여다볼 방법(`docker compose exec`는 가능)은 따로 만들지 않았다.
+
+### H2. Git Bash에서 `docker run -v "$PWD/.env:/app/.env:ro"`가 오류 없이 아무것도 마운트하지 않음
+- **증상**: 컨테이너에서 에이전트를 돌리면 `httpx2.LocalProtocolError: Illegal header value b'Bearer '`와 `anthropic.APIConnectionError: Connection error.`로 죽는다. 키 문제라고 알려 주는 말은 없다.
+- **원인**: Git Bash(MSYS)가 `-v` 인자의 `/c/Users/...:/app/.env:ro`를 경로 목록으로 보고 멋대로 바꿔서, 컨테이너 안에 `/app/.env`가 아예 생기지 않았다(`ls /app/.env`: 없음). 마운트 실패인데 Docker가 오류를 내지 않았다. 그래서 키가 비어 `Authorization: Bearer ` 헤더가 만들어졌다. 같은 셸에서 `MSYS_NO_PATHCONV=1`과 `$(pwd -W)`(윈도우 형식 경로)를 쓰면 마운트가 되고(`/app/.env` 608바이트) `--mount type=bind,...`도 됐다. 데모 캡처 스크립트는 파이썬이 윈도우 형식 경로로 부르기 때문에 겪지 않았다.
+- **해결**: README의 Docker 절에 Git Bash 주의를 적었다(PowerShell과 Linux·macOS는 그대로 되고, Git Bash는 위 두 가지를 쓴다).
+- **왜 이 해결인가**: 마운트 문법을 바꾸는 쪽이 정답일 수는 없다. 대부분의 독자는 PowerShell이나 Linux·macOS고, 문제는 이 프로젝트의 환경(Git Bash)에만 있어서 문서로 알리는 것이 가장 작은 변경이다.
+- **막는 장치**: 없다. 문서뿐이고, 키가 비었을 때 알아보기 쉬운 오류를 내는 코드 확인은 만들지 않았다(마일스톤 6의 범위 밖이라 제안으로 남긴다).
+
+### H3. 컨테이너에서 에이전트를 돌리면 로컬 Langfuse로 trace가 가지 않음
+- **증상**: 답은 정상으로 나오고 `[stats]`에는 `tracing=on`이 찍히지만, 서버에 trace가 안 올라온다. 로그에 `Transient error HTTPConnectionPool(host='localhost', port=3000)`과 `Failed to export spans batch due to timeout, max retries or shutdown.`가 나온다.
+- **원인**: `.env`의 `LANGFUSE_BASE_URL=http://localhost:3000`에서 컨테이너 안의 `localhost`는 호스트가 아니라 컨테이너 자신이다. 에이전트는 trace 내보내기가 실패해도 답은 내므로 눈에 잘 띄지 않는다.
+- **해결**: 컨테이너를 돌릴 때 `-e LANGFUSE_BASE_URL=http://host.docker.internal:3000`을 더한다. 이 환경(Docker Desktop, Windows)에서 이렇게 하면 trace가 올라온다. 실제 환경변수가 `.env`보다 우선한다(`load_dotenv`는 덮어쓰지 않는다).
+- **왜 이 해결인가**: `.env`에 `host.docker.internal`을 쓰면 호스트에서 직접 돌릴 때 깨진다. 한 파일이 두 곳에서 쓰이므로 컨테이너 실행 때만 덮어쓴다.
+- **막는 장치**: 없다. 문서(README)뿐이다. Linux 호스트에서 `host.docker.internal`이 되는지는 확인하지 못했다.
+
+### H4. 셀프호스트 Langfuse 4.101.0에서 옛 trace API가 404
+- **증상**: 키가 맞는데도 `GET /api/public/traces`와 `/api/public/observations`가 404이고 "events_only mode" 안내가 나온다.
+- **원인**: 이 버전의 서버는 이벤트 중심(v4) 모드라서 옛 조회 엔드포인트를 막는다. 서버 응답에 그렇게 적혀 있다. 키 문제가 아니다(`/api/public/projects`는 200).
+- **해결**: `GET /api/public/v2/observations`를 쓴다. 토큰은 기본 응답에 없어서 `fields=core,basic,usage,model`을 붙여야 `usageDetails`가 온다.
+- **왜 이 해결인가**: 서버를 옛 모드로 돌리는 설정을 찾기보다, 서버가 권하는 새 엔드포인트를 쓰는 것이 이 버전을 그대로 쓰는 길이다.
+- **막는 장치**: 없다. 이 조회는 확인용 일회성 스크립트로 한 것이고 저장소에는 넣지 않았다.
+
 ---
 
 ## 프로세스 실수

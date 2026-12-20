@@ -106,7 +106,22 @@ docker run --rm tax-agent-eval fault-eval                 # 키 없이, 모델 �
 docker run --rm -v "$PWD/.env:/app/.env:ro" -v "$PWD/evals/results:/app/evals/results" \
   tax-agent-eval eval --only card-01                      # 실제 모델 1문항(약 $0.0006), 결과는 호스트 evals/results에 저장
 ```
+**Windows Git Bash에서는 위의 `-v "$PWD/.env:..."`가 오류 없이 아무것도 마운트하지 않는다**(MSYS 경로 변환). 그러면 컨테이너에 키가 없어 `Illegal header value b'Bearer '` 같은 알아보기 어려운 오류가 난다. PowerShell이나 Linux·macOS 셸은 그대로 쓰면 되고, Git Bash에서는 `MSYS_NO_PATHCONV=1`을 앞에 붙이고 `$PWD` 대신 `$(pwd -W)`를 쓴다.
+
 2026-12-20에 위 명령으로 확인했다: 컨테이너의 `fault-eval`은 호스트와 같은 숫자(조용한 오류 94/253, 예상 밖 경고 21, 오탐 6/50)를 냈고, `eval --only card-01`은 통과했다. 이 확인은 `linux/amd64`, Docker Desktop(Windows) 한 환경이고 CI에서 이미지를 빌드하지는 않는다.
+
+**Langfuse 셀프호스트** (`deploy/langfuse/`): trace를 Cloud가 아니라 내 컴퓨터의 Langfuse에 쌓는다. 코드는 그대로고 `.env`의 `LANGFUSE_BASE_URL`만 바뀐다.
+```bash
+python deploy/langfuse/make_env.py      # 한 번만: 무작위 비밀값을 deploy/langfuse/.env에 만든다(값은 출력하지 않고, git에 올라가지 않는다)
+docker compose -f deploy/langfuse/docker-compose.yml --env-file deploy/langfuse/.env up -d
+# http://localhost:3000 에서 계정·프로젝트·API 키를 직접 만들고, 키를 .env의 LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY에 넣고
+# LANGFUSE_BASE_URL=http://localhost:3000 으로 바꾼다.
+docker compose -f deploy/langfuse/docker-compose.yml --env-file deploy/langfuse/.env down   # 끄기(데이터는 유지, 지우려면 down -v)
+```
+- 구성은 공식 `docker-compose.yml`(릴리스 4.101.0)을 줄인 것이다. 서비스 6개(웹, 워커, ClickHouse, MinIO, Redis, Postgres), 이미지 압축 크기 합 약 960MB, 호스트로 열리는 포트는 `127.0.0.1`의 웹(3000)과 MinIO(9090)뿐, 텔레메트리 끔, 기본 비밀번호 없음. 공식 파일에서 바꾼 점은 compose 파일 머리말에 적었다.
+- **컨테이너에서 에이전트를 돌릴 때는** 컨테이너 안의 `localhost`가 호스트가 아니라서 `-e LANGFUSE_BASE_URL=http://host.docker.internal:3000`을 더한다. 안 더하면 답은 나오지만 trace 내보내기가 `Failed to export spans batch`로 실패한다.
+- 2026-12-21에 확인했다(Windows, Docker Desktop, 한 환경): 호스트의 `uv run tax-agent`와 위 옵션을 붙인 컨테이너 실행의 trace가 각각 로컬 서버에 올라왔고(서버 API로 조회, trace 2개), 모델 호출의 토큰(입력 2433)이 CLI가 출력한 숫자와 같았다. 올라온 뒤 컨테이너 6개가 쓴 메모리는 합쳐 약 1.4GB, 웹이 준비되기까지 약 75초 걸렸다(한 번 잰 값).
+- **Cloud와 다른 점**: 이 서버의 trace에는 토큰은 있지만 **비용 칸이 비어 있다**(`claude-haiku-5-5`가 서버의 모델 가격표에 없어서로 보이나 확인하지 못했다). 이 README의 비용 숫자는 프로젝트의 자체 가격표로 계산한 것이라 영향이 없다.
 
 ## 결과
 평가셋은 32문항이다. **기본 20**(카드·월세·의료비 계산, 대상 아님 함정, 틀린 전제, 되묻기, 지원 안 하는 항목, 없는 사용자, 두 항목 동시 질문 등), **원 단위 6**(금액이 딱 떨어지지 않는 문항), **길이 스윕 6**(총급여는 같고 카드 사용 카테고리만 1~6개로 늘려 계산이 길어질수록 비용이 어떻게 변하는지 보는 문항). 한 문항은 정답 일치와 규칙 검사를 모두 통과해야 통과다. 자세한 근거와 실패 사례는 [`docs/decisions.md`](docs/decisions.md)에 날짜별로 있다.
@@ -288,7 +303,7 @@ docker run --rm -v "$PWD/.env:/app/.env:ro" -v "$PWD/evals/results:/app/evals/re
 - **층별 평가와 결함 주입(마일스톤 12~13) — 12 완료(2026-12-20), 13 계획**: 12는 이 저장소의 세금 에이전트에 결함을 넣어 집계·계산기·행 검사·에이전트 답의 층별로 어디서 멈추는지 쟀다(결과 5). 13은 같은 방법을 오픈소스 에이전트 파이프라인 하나에 적용하는 계획이고, 소유자 허가 전에는 아무것도 내려받거나 설치하거나 실행하지 않는다. 투자 조언이 아니며 실주문·브로커 연결·암호화폐 결제는 쓰지 않는다.
 - **RAG 방식 비교 평가(마일스톤 7~8) — 동결(2026-12-16)**: 국세청 책자를 코퍼스로, 사람이 정답 쪽수를 붙인 질문으로 BM25·벡터·하이브리드 기준선과 auto RAG·GraphRAG를 같은 지표(hit@k, 인용 정확도, 답변 정확도, 비용·지연)로 비교하려던 계획이다. 지금은 책자를 쪽 단위로 읽는 `uv run rag-ingest`와 쪽번호 검증까지만 만들었고(비교 결과 숫자는 없다), 나머지는 하지 않는다. 다시 열지는 소유자가 정한다.
 - **서비스화(마일스톤 9) — 동결(2026-12-16)**: FastAPI와 Docker(벡터 DB 포함), 트레이스의 개인정보 마스킹, 감사 로그. 이어서 하려던 vLLM 자체 호스팅 모델 비교(GPU 임대 필요)도 RAG 단계 이후라 함께 보류다.
-- **마일스톤 6 진행 중(마감 2026-12-21)**: Docker 실행과 데모 GIF는 했고(위), Langfuse 셀프호스트가 남았다.
+- **마일스톤 6 진행 중(마감 2026-12-21)**: Docker 실행, 데모 GIF, Langfuse 셀프호스트는 했다(위).
 - **시뮬레이터 보강**: 가맹점 이름이 불분명한지를 거래마다가 아니라 사용자·가맹점 단위로 정해 월세 결과를 덜 비관적으로 만들고 분류 숫자를 다시 잰다.
 - **측정 확대**: 더 작은 모델과 추론을 끈 설정으로 같은 비교를 하고, 판정 모델이 같은 답변에 매번 같은 판정을 내리는지(반복 안정성)를 잰다.
 - 실제 데이터 연동은 경로가 열리면 다시 검토한다. 평가와 트레이싱을 먼저 만들어 두었기 때문에, 연동 후에도 같은 평가 방식(계산기로 정답을 만들고 규칙으로 검사)으로 성능이 떨어졌는지 숫자로 확인할 수 있다. 툴이 `DataSource` 인터페이스만 보도록 한 것도 그때 구현만 갈아 끼우기 위해서다.
