@@ -21,7 +21,7 @@ uv run pytest                      # 단위 테스트 (모델 호출 없음)
 ```
 
 ## 오픈소스 에이전트 평가 (결과 6, 7)
-**오픈소스 에이전트 평가(결과 6, 7)**는 대상이 Python 3.11 이상이라 별도 환경에서 돈다. `ai-hedge-fund`를 저장소 밖에 커밋 `4b9a91e`로 내려받고 그 폴더의 `.venv`에 의존성을 설치해 둬야 한다(자동 스크립트는 없다. 방법은 [`docs/decisions.md`](decisions.md) 2026-12-21 "마일스톤 13 2단계"). 아래는 Windows Git Bash 기준이다.
+**오픈소스 에이전트 평가**(결과 6, 7)는 대상이 Python 3.11 이상이라 별도 환경에서 돈다. `ai-hedge-fund`를 저장소 밖에 커밋 `4b9a91e`로 내려받고 그 폴더의 `.venv`에 의존성을 설치해 둬야 한다(자동 스크립트는 없다. 방법은 [`docs/decisions.md`](decisions.md) 2026-12-21 "마일스톤 13 2단계"). 아래는 Windows Git Bash 기준이다.
 ```bash
 export AIHF_DIR=<ai-hedge-fund를 내려받은 폴더> PYTHONUTF8=1
 "$AIHF_DIR/.venv/Scripts/python.exe" -m aihf_eval.fault_eval --seeds 25          # 결과 6의 표 (모델 호출 없음, 1~2분)

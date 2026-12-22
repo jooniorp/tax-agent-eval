@@ -54,3 +54,13 @@ def test_relative_links_lead_somewhere(page):
         assert path.exists(), link
         if anchor:
             assert anchor in anchors(path), link
+
+
+@needs_docs
+@pytest.mark.parametrize("page", [README, *sorted((ROOT / "docs").glob("*.md"))], ids=lambda page: page.name)
+def test_no_accidental_strikethrough(page):
+    """GitHub strikes out the text between two single tildes, so '2~3 ... 5~6' in one paragraph loses its ranges."""
+    text = re.sub(r"^```.*?^```", "", page.read_text(encoding="utf-8"), flags=re.M | re.S)
+    for line in text.splitlines():
+        prose = re.sub(r"`+[^`]*`+", "", line)
+        assert len(re.findall(r"(?<![~\\])~(?!~)", prose)) < 2, line[:120]
