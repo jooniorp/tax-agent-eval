@@ -210,7 +210,7 @@
 ### H2. Git Bash에서 `docker run -v "$PWD/.env:/app/.env:ro"`가 오류 없이 아무것도 마운트하지 않음
 - **증상**: 컨테이너에서 에이전트를 돌리면 `httpx2.LocalProtocolError: Illegal header value b'Bearer '`와 `anthropic.APIConnectionError: Connection error.`로 죽는다. 키 문제라고 알려 주는 말은 없다.
 - **원인**: Git Bash(MSYS)가 `-v` 인자의 `/c/Users/...:/app/.env:ro`를 경로 목록으로 보고 멋대로 바꿔서, 컨테이너 안에 `/app/.env`가 아예 생기지 않았다(`ls /app/.env`: 없음). 마운트 실패인데 Docker가 오류를 내지 않았다. 그래서 키가 비어 `Authorization: Bearer ` 헤더가 만들어졌다. 같은 셸에서 `MSYS_NO_PATHCONV=1`과 `$(pwd -W)`(윈도우 형식 경로)를 쓰면 마운트가 되고(`/app/.env` 608바이트) `--mount type=bind,...`도 됐다. 데모 캡처 스크립트는 파이썬이 윈도우 형식 경로로 부르기 때문에 겪지 않았다.
-- **해결**: README의 Docker 절에 Git Bash 주의를 적었다(PowerShell과 Linux·macOS는 그대로 되고, Git Bash는 위 두 가지를 쓴다).
+- **해결**: `docs/running.md`의 Docker 절에 Git Bash 주의를 적었다(PowerShell과 Linux·macOS는 그대로 되고, Git Bash는 위 두 가지를 쓴다).
 - **왜 이 해결인가**: 마운트 문법을 바꾸는 쪽이 정답일 수는 없다. 대부분의 독자는 PowerShell이나 Linux·macOS고, 문제는 이 프로젝트의 환경(Git Bash)에만 있어서 문서로 알리는 것이 가장 작은 변경이다.
 - **막는 장치**: 없다. 문서뿐이고, 키가 비었을 때 알아보기 쉬운 오류를 내는 코드 확인은 만들지 않았다(마일스톤 6의 범위 밖이라 제안으로 남긴다).
 

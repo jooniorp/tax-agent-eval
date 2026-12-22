@@ -1,6 +1,22 @@
+import re
 from pathlib import Path
 
-README = Path(__file__).resolve().parent.parent / "README.md"
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+README = ROOT / "README.md"
+RUNNING = ROOT / "docs" / "running.md"
+PAGES = [README, ROOT / "docs" / "results.md", RUNNING]
+
+# The Docker image ships README.md but not docs/.
+needs_docs = pytest.mark.skipif(not RUNNING.exists(), reason="docs/ is not in the Docker image")
+
+
+def anchors(path: Path) -> set[str]:
+    """Heading anchors the way GitHub builds them: lower case, punctuation dropped, each space a hyphen."""
+    text = re.sub(r"^```.*?^```", "", path.read_text(encoding="utf-8"), flags=re.M | re.S)
+    headings = re.findall(r"^#+ (.+)$", text, flags=re.M)
+    return {re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-") for heading in headings}
 
 
 def test_readme_keeps_its_disclaimer():
@@ -13,8 +29,28 @@ def test_readme_keeps_its_disclaimer():
     assert "투자 조언" in section
 
 
-def test_readme_names_every_documented_command():
-    """Every console script in pyproject.toml that the README run section is expected to cover is mentioned."""
-    text = README.read_text(encoding="utf-8")
+def test_readme_stays_short():
+    """Details belong in docs/results.md and docs/running.md; the README once grew to 400 lines."""
+    assert len(README.read_text(encoding="utf-8").splitlines()) <= 120
+
+
+@needs_docs
+def test_running_guide_names_every_documented_command():
+    """Every console script that the running guide is expected to cover is mentioned."""
+    text = RUNNING.read_text(encoding="utf-8")
     for command in ("tax-agent", "eval", "fault-eval", "fault-agent", "sim-eval", "sim-agent", "eval-judge", "eval-compare"):
-        assert command in text, command
+        assert f"uv run {command}" in text, command
+
+
+@needs_docs
+@pytest.mark.parametrize("page", PAGES, ids=lambda page: page.name)
+def test_relative_links_lead_somewhere(page):
+    """Each relative link points at an existing file, and at an existing heading when it has an anchor."""
+    for link in re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8")):
+        if link.startswith("http"):
+            continue
+        target, _, anchor = link.partition("#")
+        path = (page.parent / target).resolve() if target else page
+        assert path.exists(), link
+        if anchor:
+            assert anchor in anchors(path), link
