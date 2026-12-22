@@ -55,6 +55,25 @@ def test_an_agent_that_misreports_what_its_tool_said_is_unfaithful_and_listed():
     assert "툴 값을 못 따른 질문" in sim_agent.format_report(cases, "claude-haiku-5-5", "rules", 0.0)
 
 
+def test_a_misspelled_topic_or_fault_stops_every_command_before_anything_runs(monkeypatch, capsys):
+    import pytest
+
+    from tax_agent.evaluation import fault_agent, fault_eval
+    from tax_agent.evaluation.classify_eval import TOPICS, names_in
+
+    def fail(name=None):
+        raise AssertionError("no model may be built")
+
+    monkeypatch.setattr(sim_agent, "get_model", fail)
+    monkeypatch.setattr(fault_agent, "get_model", fail)
+    for main, flags in ((sim_agent.main, ["--topics", "card,rnt"]), (fault_agent.main, ["--topics", "rnt"]), (fault_agent.main, ["--faults", "unti"]),
+                        (fault_eval.main, ["--topics", "rnt"]), (fault_eval.main, ["--faults", "unit,unti"]), (sim_agent.main, ["--topics", ""])):
+        with pytest.raises(SystemExit) as stop:
+            main(flags)
+        assert stop.value.code == 2 and "unknown name(s)" in capsys.readouterr().err
+    assert names_in(TOPICS)("card, rent,card") == ("card", "rent")
+
+
 def test_main_prints_the_estimate_first(monkeypatch, capsys):
     user = simulate_user(0)
     model, _ = scripted_for(user, classify_rules(user.unlabeled()), say=lambda topic, amount: f"{amount:,}원")

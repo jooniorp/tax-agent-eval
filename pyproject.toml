@@ -39,3 +39,7 @@ demo = [
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+# aihf_eval/ is the milestone-13 test bed; it needs Python 3.11 and runs in the target's own environment.
+testpaths = ["tests"]

@@ -68,6 +68,7 @@
 | `docs/troubleshooting.md` | 겪은 문제 기록: 증상 / 원인 / 해결 / 왜 이 해결인가 / 막는 장치 |
 | `docs/qa.md` | 소유자가 한 프로젝트 관련 질문과 답(날짜별). 개념 설명과 결정으로 가는 링크. 구직·개인 일정은 쓰지 않는다 |
 | `scripts/capture_demo.py`, `scripts/make_demo_gif.py`, `docs/demo/transcript.txt`, `docs/img/demo.gif` | 데모 GIF: 컨테이너에서 실제 명령을 돌려 출력을 저장하고(캡처) 그 출력을 타이핑 애니메이션으로 다시 그린다(녹화 아님, GIF 안에도 그렇게 표시). Pillow는 선택 그룹 `demo` |
+| `aihf_eval/` | 마일스톤 13 시험대: 가상 회사 `DataClient`(`synthetic.py`), 독립 정답 재계산(`truth.py`), 결함 래퍼(`faults.py`)와 층별 측정(`fault_eval.py`, `python -m aihf_eval.fault_eval`), 행 검사기(`validate.py`), LLM 에이전트 측정(`llm_eval.py`, `python -m aihf_eval.llm_eval --dry-run`으로 예상 비용부터 본다. 모델 호출은 Haiku 5.5, 상한 `--max-cost`), 실행 환경 준비(`env.py`). 결과 원자료는 `aihf_eval/results/`(git 제외). 대상(ai-hedge-fund)이 Python 3.11 이상이라 3.10 세금 에이전트와 분리했고, 대상의 가상환경에서 `AIHF_DIR`(저장소 밖 체크아웃 경로)와 `PYTHONUTF8=1`을 설정해 `python -m pytest aihf_eval/tests`로 돌린다. 이 저장소의 기본 `pytest`는 `testpaths = ["tests"]`라서 줍지 않는다 |
 | `deploy/langfuse/` | Langfuse 셀프호스트: 줄인 `docker-compose.yml`과 무작위 비밀값을 만드는 `make_env.py`. 비밀값 파일 `deploy/langfuse/.env`는 git 제외, 이미지에도 넣지 않는다 |
 | `Dockerfile`, `.dockerignore` | 에이전트·평가·테스트를 컨테이너로 돌리는 이미지(마일스톤 6). 키는 이미지에 넣지 않고 `.env`를 읽기 전용으로 마운트한다 |
 | `evals/dataset.jsonl` | 평가 문항 32개(기본 20 + 원 단위 6 + 길이 스윕 6, 기대 정답·규칙 검사). `uv run eval [--variant calculator|combined | --no-calculator]`(기본은 통합 툴 `combined`)가 실행하고 결과는 `evals/results/`(git 제외)에 쌓인다 |

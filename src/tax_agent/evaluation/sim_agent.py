@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from tax_agent.agent import DEFAULT_VARIANT, ask, build_agent, token_totals
 from tax_agent.classify import Classifier, LLMClassifier, classify_rules
-from tax_agent.evaluation.classify_eval import TOPICS, YEAR, deductions
+from tax_agent.evaluation.classify_eval import TOPICS, YEAR, deductions, names_in
 from tax_agent.evaluation.runner import EST_TOKENS_PER_TURN
 from tax_agent.evaluation.scoring import amounts, says_ineligible, says_zero
 from tax_agent.llm import estimate_cost_usd, get_model
@@ -114,12 +114,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--users", type=int, default=20)
     parser.add_argument("--obscure", type=float, default=0.15)
     parser.add_argument("--classifier", choices=("rules", "llm"), default="rules")
-    parser.add_argument("--topics", default=",".join(TOPICS), help="comma-separated: card,rent,medical")
+    parser.add_argument("--topics", type=names_in(TOPICS), default=",".join(TOPICS), help="comma-separated: card,rent,medical")
     parser.add_argument("--model", help="agent model id; default: TAX_AGENT_MODEL or the built-in default")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(errors="replace")
 
-    topics = tuple(args.topics.split(","))
+    topics = args.topics
     model = get_model(args.model)
     questions = args.users * len(topics)
     tokens_in, tokens_out = EST_TOKENS_PER_TURN[DEFAULT_VARIANT]

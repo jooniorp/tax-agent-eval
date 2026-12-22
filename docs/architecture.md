@@ -61,6 +61,7 @@ graph LR
   tax_agent_agent --> tax_agent_llm
   tax_agent_agent --> tax_agent_rules
   tax_agent_agent --> tax_agent_tools
+  tax_agent_classify --> tax_agent_llm
   tax_agent_classify --> tax_agent_transactions
   tax_agent_cli --> tax_agent_agent
   tax_agent_cli --> tax_agent_llm
@@ -80,6 +81,7 @@ graph LR
   tax_agent_evaluation_classify_eval --> tax_agent_mock_api_rent
   tax_agent_evaluation_classify_eval --> tax_agent_simulation
   tax_agent_evaluation_classify_eval --> tax_agent_transactions
+  tax_agent_evaluation_compare --> tax_agent_agent
   tax_agent_evaluation_compare --> tax_agent_evaluation_scoring
   tax_agent_evaluation_compare --> tax_agent_llm
   tax_agent_evaluation_fault_agent --> tax_agent_agent
@@ -166,6 +168,9 @@ graph LR
 | `rules` | 세 공제의 규칙을 영어 텍스트(`RULES_TEXT`)로 적은 것. 대조군 프롬프트에만 쓰인다. 숫자와 반올림 규칙이 계산기와 같은지 `tests/test_rules.py`가 지킨다 | 구현됨 |
 | `cli` | `tax-agent` 명령. `MockDataSource`를 골라 `build_agent`에 넘기고, 질문 하나를 실행해 툴 호출 순서·답변·소요 시간·토큰·추정 비용을 출력한다 | 구현됨 (실제 모델로 문항 1을 1회 확인) |
 | `tracing` | `trace()`가 Langfuse 콜백 핸들러를 만들어 `ask(callbacks=...)`로 넘기게 하고, `flush()`가 종료 전에 전송한다. `LANGFUSE_PUBLIC_KEY`·`LANGFUSE_SECRET_KEY`가 둘 다 있을 때만 켜지고, 아니면 아무것도 import하지 않는다. `agent`는 이 모듈을 모른다. Anthropic SDK가 따로 내보내는 중복 스팬은 걸러 낸다(안 걸러 내면 비용·토큰이 2배로 잡힌다) | 구현됨 (Langfuse API 조회로 확인) |
+
+## 마일스톤 13 시험대: `aihf_eval/` (별도 패키지, 위의 import 그래프에 없다)
+`src/tax_agent`와 의존 관계가 없는 독립 패키지다. 평가 대상(ai-hedge-fund)이 Python 3.11 이상이라 3.10 세금 에이전트와 환경을 나눴고, 대상의 가상환경에서 `AIHF_DIR`로 대상 체크아웃을 `sys.path`에 올려 쓴다. `synthetic.py`는 대상의 `DataClient` 프로토콜을 구현한 가상 회사 데이터, `truth.py`는 대상의 정의를 독립적으로 다시 계산한 정답이다. `faults.py`의 `FaultyDataClient`는 깨끗한 세계를 감싸 한 행(또는 한 기록)을 망가뜨리는 래퍼(단위 오류·누락·공시 전 행·장애 삼킴·앞당긴 공시일)이고, `fault_eval.py`가 결함 하나를 수집 → `build_snapshot` → LLM이 읽는 글(층1), 수집 → PEAD 신호(층2)로 따라가며 계약 위반·미래 누수·신호 변화를 센다(`python -m aihf_eval.fault_eval`). `env.py`는 대상을 부르기 전에 3.11과 UTF-8 모드를 확인하고 임시 홈·키 변수 제거로 격리한다. 의존 방향은 `fault_eval → faults, synthetic, truth, env`이고 `truth`는 대상 코드를 부르지 않는다(대상의 정의를 따로 다시 계산한 정답이라서). `validate.py`는 수집 층이 돌려준 것만 보는 행 검사 8개(공시 전 행, 낡음, 빠진 분기, 단위 점프, 새 결측, 라벨과 숫자의 불일치 등)이고 `fault_eval`이 감지·조용한 오류·오탐을 센다. `llm_eval.py`는 대상의 `BuffettAgent`를 진짜 코드 경로로 돌리되 모델만 우리 어댑터(`ClaudeClient`, 대상의 `LLMClient` 프로토콜을 `claude-haiku-5-5`로 구현, 토큰 집계와 비용 상한)로 바꿔, 사례마다 깨끗한 글 2번과 결함 글 1번의 답을 비교한다(`python -m aihf_eval.llm_eval`, 호출 전에 예상 비용을 출력하고 `--dry-run`은 호출하지 않는다). API 키는 이 저장소의 `.env`에서만 읽고 대상 코드에는 환경변수로 넘기지 않는다. 의존 방향은 `llm_eval → fault_eval, faults, synthetic, env`이다.
 
 ## 에이전트 그래프 (`agent.py`)
 

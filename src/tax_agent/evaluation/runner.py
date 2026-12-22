@@ -35,14 +35,20 @@ RESULTS_DIR = Path("evals/results")
 def load_dataset(
     path: str, only: list[str] | None = None, limit: int | None = None, group: str | None = None
 ) -> list[dict]:
-    """Items without a "group" belong to "basic"; the harder amounts live in "exact"."""
+    """Items without a "group" belong to "basic"; the harder amounts live in "exact".
+
+    An id in `only` that the dataset does not have raises LookupError: a silently dropped item would let a
+    regression gate pass on fewer questions than it was asked to check."""
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     items = [json.loads(line) for line in lines if line.strip()]
-    if only:
+    if only is not None:
+        unknown = sorted(set(only) - {i["id"] for i in items})
+        if unknown:
+            raise LookupError(f"not in {path}: {', '.join(unknown)}")
         items = [i for i in items if i["id"] in only]
     if group:
         items = [i for i in items if i.get("group", "basic") == group]
-    return items[:limit] if limit else items
+    return items if limit is None else items[:limit]
 
 
 def run_item(item: dict, model, source=None, variant: str = DEFAULT_VARIANT, judge: Judge | None = None) -> dict:
@@ -182,7 +188,15 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(errors="replace")  # a piped Windows console may not encode every character
 
-    items = load_dataset(args.dataset, args.only.split(",") if args.only else None, args.limit, args.group)
+    if args.limit is not None and args.limit < 1:
+        parser.error("--limit must be at least 1")
+    only = None if args.only is None else [name.strip() for name in args.only.split(",") if name.strip()]
+    try:
+        items = load_dataset(args.dataset, only, args.limit, args.group)
+    except LookupError as e:
+        parser.error(f"--only: {e.args[0]}")
+    if not items:  # an empty run has no failures, so it must not reach the regression gate
+        parser.error("no item matches --only/--group; nothing was run")
     model = get_model(args.model)
     questions = sum(len(i["turns"]) for i in items)
     variant = "no_calculator" if args.no_calculator else args.variant
@@ -216,6 +230,6 @@ def main(argv: list[str] | None = None) -> None:
         print(f"[eval] saved {path}")
 
     passed = sum(r["passed"] for r in results)
-    if args.min_pass_rate is not None and results and passed / len(results) < args.min_pass_rate:
+    if args.min_pass_rate is not None and passed / len(results) < args.min_pass_rate:
         print(f"[eval] regression: {passed}/{len(results)} passed, below the required rate {args.min_pass_rate:.0%}")
         sys.exit(1)

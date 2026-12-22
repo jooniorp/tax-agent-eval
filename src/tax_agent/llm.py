@@ -2,6 +2,7 @@
 be swapped for the model comparison without touching the agent.
 
 A name is "<model id>" (Anthropic) or "<provider>:<model id>", for example "openai:<model id>"."""
+import json
 import os
 
 from dotenv import load_dotenv
@@ -28,6 +29,24 @@ def estimate_cost_usd(model: str, input_tokens: int, output_tokens: int) -> floa
     if price is None:
         return None
     return (input_tokens * price[0] + output_tokens * price[1]) / 1_000_000
+
+
+def json_object(text: str) -> dict:
+    """The JSON object in a model's reply, whatever text surrounds it (prose, a code fence, stray braces).
+
+    {} when there is none, or when the reply holds different objects: which one is the answer would be a guess.
+    """
+    found, start, decoder = [], text.find("{"), json.JSONDecoder()
+    while start != -1:
+        try:
+            value, end = decoder.raw_decode(text, start)
+        except json.JSONDecodeError:
+            end = start + 1
+        else:
+            if value and value not in found:
+                found.append(value)
+        start = text.find("{", end)
+    return found[0] if len(found) == 1 else {}
 
 
 def get_model(name: str | None = None):

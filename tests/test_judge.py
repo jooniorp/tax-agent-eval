@@ -31,6 +31,9 @@ def test_the_judge_reads_the_json_verdict_whatever_surrounds_it_and_marks_a_brok
     ok = ask('Sure. {"correct": true, "reason": "states 375,000"} done')
     assert ok.ok is True and ok.reason == "states 375,000" and (ok.tokens_in, ok.tokens_out) == (50, 5)
     assert ask('```json\n{"correct": false, "reason": "other amount"}\n```').ok is False
+    assert ask('{"correct": true, "reason": "r"}\nNote: {x} is unclear.').ok is True  # braces after the verdict
+    assert ask('For {the answer}: {"correct": false, "reason": "r"}').ok is False  # and before it
+    assert ask('{"correct": true}\nOn second thought: {"correct": false}').ok is None  # two verdicts: no guess
     for broken in ("I cannot say", "{}", '{"correct": "yes"}', "{not json}"):
         assert ask(broken).ok is None, broken
 

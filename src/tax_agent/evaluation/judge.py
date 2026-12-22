@@ -29,7 +29,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from tax_agent.evaluation import compare
 from tax_agent.evaluation.scoring import _AMOUNT, Run, amounts, answer_match
-from tax_agent.llm import estimate_cost_usd, get_model
+from tax_agent.llm import estimate_cost_usd, get_model, json_object
 
 JUDGE_MODEL = "openai:gpt-6.2-sol"  # not the model that answers, so it does not grade its own wording
 OUT_DIR = Path("evals/results/judge")
@@ -95,13 +95,9 @@ class Judge:
         except Exception as e:  # a failed call is "no verdict", not a crash of the whole measurement
             return Verdict(None, f"error: {type(e).__name__}")
         usage = getattr(reply, "usage_metadata", None) or {}
-        match = re.search(r"\{.*\}", reply.text, re.S)
-        try:
-            data = json.loads(match.group()) if match else {}
-        except json.JSONDecodeError:
-            data = {}
-        ok = data.get("correct") if isinstance(data, dict) and isinstance(data.get("correct"), bool) else None
-        reason = str(data.get("reason", ""))[:200] if isinstance(data, dict) else ""
+        data = json_object(reply.text)
+        ok = data.get("correct") if isinstance(data.get("correct"), bool) else None
+        reason = str(data.get("reason", ""))[:200]
         return Verdict(ok, reason, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
 
 

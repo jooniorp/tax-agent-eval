@@ -162,6 +162,28 @@ def test_the_cost_guard_stops_before_any_model_call(monkeypatch, tmp_path, capsy
     assert stop.value.code == 2 and model.seen == []
 
 
+def test_a_selection_that_is_empty_or_has_an_unknown_id_is_refused_and_never_passes_the_gate(monkeypatch, capsys):
+    import pytest
+
+    model = ScriptedModel(messages=iter([]))  # any call would raise
+    monkeypatch.setattr(runner, "get_model", lambda name=None: model)
+    base = ["--dataset", str(DATASET), "--no-save", "--min-pass-rate", "0.85"]
+    for flags, said in ((["--only", "nope-01"], "nope-01"), (["--only", "card-01,rent-1"], "rent-1"), (["--only", ""], "no item"),
+                        (["--only", "card-01", "--group", "sweep"], "no item"), (["--limit", "0"], "--limit"), (["--limit", "-1"], "--limit")):
+        with pytest.raises(SystemExit) as stop:
+            runner.main([*base, *flags])
+        assert stop.value.code == 2 and said in capsys.readouterr().err, flags
+    assert model.seen == []
+
+
+def test_spaces_after_the_commas_of_only_do_not_drop_an_item(monkeypatch, capsys):
+    monkeypatch.setattr(runner, "get_model", lambda name=None: ScriptedModel(messages=iter([])))
+    monkeypatch.setattr(runner, "run_item", lambda item, model, **kw: {"id": item["id"], "passed": True, "seconds": 0})
+    monkeypatch.setattr(runner, "format_report", lambda results, model: " ".join(r["id"] for r in results))
+    runner.main(["--dataset", str(DATASET), "--only", "card-01, rent-01", "--no-save"])
+    assert "card-01 rent-01" in capsys.readouterr().out
+
+
 def test_the_judge_reads_only_the_answers_the_regex_rejects_and_does_not_change_the_verdict():
     from tax_agent.evaluation.judge import Judge
 

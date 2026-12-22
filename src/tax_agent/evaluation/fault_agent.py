@@ -36,7 +36,7 @@ import sys
 from dataclasses import dataclass
 
 from tax_agent.agent import DEFAULT_VARIANT, VARIANTS, build_agent
-from tax_agent.evaluation.classify_eval import TOPICS, YEAR, deductions
+from tax_agent.evaluation.classify_eval import TOPICS, YEAR, deductions, names_in
 from tax_agent.evaluation.fault_eval import Outcome, evaluate, faulty_export
 from tax_agent.evaluation.runner import EST_TOKENS_PER_TURN
 from tax_agent.evaluation.scoring import says_data_problem
@@ -165,8 +165,8 @@ def format_report(cases: list[FaultCase], model_name: str, variant: str = DEFAUL
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="fault-agent", description="Does the agent relay a faulty tool value? Only the cases that reach the deduction are asked.")
     parser.add_argument("--users", type=int, default=20)
-    parser.add_argument("--faults", default=",".join(FAULTS), help=f"comma-separated: {','.join(FAULTS)}")
-    parser.add_argument("--topics", default=",".join(TOPICS), help="comma-separated: card,rent,medical")
+    parser.add_argument("--faults", type=names_in(FAULTS), default=",".join(FAULTS), help=f"comma-separated: {','.join(FAULTS)}")
+    parser.add_argument("--topics", type=names_in(TOPICS), default=",".join(TOPICS), help="comma-separated: card,rent,medical")
     parser.add_argument("--model", help="agent model id; default: TAX_AGENT_MODEL or the built-in default")
     parser.add_argument("--variant", choices=VARIANTS, default=DEFAULT_VARIANT,
                         help=f"which agent: calculator (step by step), combined, no_calculator (control) or checked (combined plus data_warnings) (default: {DEFAULT_VARIANT})")
@@ -177,7 +177,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(errors="replace")
 
-    faults, topics = tuple(args.faults.split(",")), tuple(args.topics.split(","))
+    faults, topics = args.faults, args.topics
     outcomes = evaluate(args.users, faults, topics)  # no model: tells how many of the cases reach the deduction
     asked = to_ask(outcomes)
     false_alarms = false_alarm_questions(args.false_alarm_users or args.users, topics)  # clean exports a row check flags anyway

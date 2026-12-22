@@ -5,13 +5,13 @@ The rule-based one below is the baseline: keywords in the merchant name. It is c
 and it fails exactly where the name says nothing (a "건강센터" that is a clinic), which is what the
 simulator measures and what a model-based classifier has to beat.
 """
-import json
 import re
 from collections.abc import Callable
 from dataclasses import replace
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from tax_agent.llm import json_object
 from tax_agent.transactions import Transaction
 
 Classifier = Callable[[list[Transaction]], list[Transaction]]
@@ -79,13 +79,7 @@ class LLMClassifier:
         usage = getattr(reply, "usage_metadata", None) or {}
         self.tokens_in += usage.get("input_tokens", 0)
         self.tokens_out += usage.get("output_tokens", 0)
-        match = re.search(r"\{.*\}", reply.text, re.S)
-        try:
-            answers = json.loads(match.group()) if match else {}
-        except json.JSONDecodeError:
-            answers = {}
-        if not isinstance(answers, dict):
-            answers = {}
+        answers = json_object(reply.text)
         # By line number, not by position: a model that skips a line must not shift every answer after it.
         # A missing, unknown or broken answer is "unclassified": guessing would change a deduction.
         return [a if (a := answers.get(str(i))) in CATEGORY_CHOICES else "unclassified" for i in range(1, len(keys) + 1)]

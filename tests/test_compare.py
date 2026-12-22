@@ -42,6 +42,15 @@ def test_the_report_compares_the_variants_by_group_and_by_topic():
     assert "-14%" in rent_line and "-20%" in rent_line  # the short one costs it less
 
 
+def test_every_variant_of_the_agent_is_in_the_report():
+    from tax_agent.agent import VARIANTS
+
+    text = compare.report([row("card-1", v, "card", 1000 + n, 8.0) for n, v in enumerate(VARIANTS)])
+    assert all(any(line.startswith(v) for line in text.splitlines()) for v in VARIANTS)
+    assert "checked vs calculator" in text and "control vs calculator" in text
+    assert "checked" in compare.report([row("card-1", "checked", "card", 1000, 8.0)])  # also when it is the only one saved
+
+
 def test_a_group_with_only_one_variant_is_listed_without_a_comparison():
     text = compare.report([row("x", "calculator", "card", 500, 3.0, group="sweep")])
     assert "group sweep (1 items)" in text and "control vs calculator" not in text

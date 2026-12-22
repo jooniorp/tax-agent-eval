@@ -28,7 +28,7 @@ import sys
 from collections import Counter
 from dataclasses import dataclass
 
-from tax_agent.evaluation.classify_eval import TOPICS, YEAR, deductions
+from tax_agent.evaluation.classify_eval import TOPICS, YEAR, deductions, names_in
 from tax_agent.faults import FAULTS, inject
 from tax_agent.simulation import SimUser, simulate_user
 from tax_agent.transactions import Transaction, card_spending, medical_expenses, rent_payments
@@ -168,11 +168,11 @@ def format_report(
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="fault-eval", description="Follow one data fault through aggregation and rules, and see if a row check notices it.")
     parser.add_argument("--users", type=int, default=50)
-    parser.add_argument("--faults", default=",".join(FAULTS), help=f"comma-separated: {','.join(FAULTS)}")
-    parser.add_argument("--topics", default=",".join(TOPICS), help="comma-separated: card,rent,medical")
+    parser.add_argument("--faults", type=names_in(FAULTS), default=",".join(FAULTS), help=f"comma-separated: {','.join(FAULTS)}")
+    parser.add_argument("--topics", type=names_in(TOPICS), default=",".join(TOPICS), help="comma-separated: card,rent,medical")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(errors="replace")
 
-    faults, topics = tuple(args.faults.split(",")), tuple(args.topics.split(","))
+    faults, topics = args.faults, args.topics
     print(f"[fault-eval] {args.users} users x {len(faults)} faults x {len(topics)} topics | no model is called | cost: $0", flush=True)
     print(format_report(evaluate(args.users, faults, topics), args.users, faults, topics, false_alarms(args.users)))

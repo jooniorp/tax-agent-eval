@@ -27,6 +27,17 @@ YEAR = 2025
 TOPICS = ("card", "rent", "medical")
 
 
+def names_in(allowed: tuple[str, ...]):
+    """An argparse `type` for a comma-separated subset of `allowed`: a typo stops the command before anything runs."""
+    def parse(text: str) -> tuple[str, ...]:
+        names = tuple(dict.fromkeys(name.strip() for name in text.split(",") if name.strip()))
+        unknown = [name for name in names if name not in allowed]
+        if unknown or not names:
+            raise argparse.ArgumentTypeError(f"unknown name(s) {', '.join(unknown) or '(none given)'}; use {','.join(allowed)}")
+        return names
+    return parse
+
+
 def deductions(user: SimUser, rows: list[Transaction], year: int = YEAR) -> dict[str, int]:
     """Card deduction, rent credit and medical credit of the user computed from these rows."""
     salary, homeless = user.profile.gross_salary, user.profile.homeless_household_head

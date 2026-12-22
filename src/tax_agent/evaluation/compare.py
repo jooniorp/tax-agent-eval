@@ -1,4 +1,4 @@
-"""Compare saved eval runs: the three agent variants against each other, and one variant across models.
+"""Compare saved eval runs: the agent variants against each other, and one variant across models.
 
     uv run eval-compare                    # every file in evals/results/
     uv run eval-compare --prefix 20261114  # only the runs saved on that day
@@ -19,6 +19,7 @@ from pathlib import Path
 
 from langchain_core.messages import AIMessage
 
+from tax_agent.agent import VARIANTS
 from tax_agent.evaluation.scoring import Run, amounts, answer_match, rejudge_texts
 from tax_agent.llm import DEFAULT_MODEL, estimate_cost_usd
 
@@ -126,8 +127,7 @@ def _num(value, spec: str = ",.0f") -> str:
     return "-" if value is None else format(value, spec)
 
 
-VARIANTS = ("calculator", "no_calculator", "combined")
-LABELS = {"no_calculator": "control", "combined": "combined"}  # names used in the report lines
+LABELS = {"no_calculator": "control"}  # report lines name a variant by its own name unless it is listed here
 CHANGE_METRICS = (("in tokens", "tokens_in"), ("out tokens", "tokens_out"), ("reasoning", "reasoning_tokens"),
                   ("model calls", "model_calls"), ("seconds", "seconds"))
 
@@ -196,7 +196,7 @@ def group_report(model: str, group: str, by_variant: dict[str, dict]) -> list[st
     if not (base and others):
         return lines
     for name, items in others:
-        lines += _versus(LABELS[name], "calculator", model, base, model, items)
+        lines += _versus(LABELS.get(name, name), "calculator", model, base, model, items)
     if group in ("exact", "sweep"):
         lines += _per_item("calculator", base, [items for _, items in others])
     return lines
