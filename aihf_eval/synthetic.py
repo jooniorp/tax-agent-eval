@@ -143,7 +143,7 @@ class SyntheticDataClient:
             return []
         cutoff = end_date[:10]
         rows = [r for r in self._metrics.get(ticker, []) if r.filing_date is not None and r.filing_date <= cutoff]
-        return [r.model_copy(deep=True) for r in rows[:limit]]
+        return [r.model_copy() for r in rows[:limit]]              # a row holds plain values only, so a flat copy is a full one
 
     def get_earnings_history(self, ticker: str, limit: int = 12) -> list[EarningsRecord]:
         return [r.model_copy(deep=True) for r in self._earnings.get(ticker, [])[:limit]]

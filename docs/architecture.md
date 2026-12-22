@@ -172,6 +172,8 @@ graph LR
 ## 마일스톤 13 시험대: `aihf_eval/` (별도 패키지, 위의 import 그래프에 없다)
 `src/tax_agent`와 의존 관계가 없는 독립 패키지다. 평가 대상(ai-hedge-fund)이 Python 3.11 이상이라 3.10 세금 에이전트와 환경을 나눴고, 대상의 가상환경에서 `AIHF_DIR`로 대상 체크아웃을 `sys.path`에 올려 쓴다. `synthetic.py`는 대상의 `DataClient` 프로토콜을 구현한 가상 회사 데이터, `truth.py`는 대상의 정의를 독립적으로 다시 계산한 정답이다. `faults.py`의 `FaultyDataClient`는 깨끗한 세계를 감싸 한 행(또는 한 기록)을 망가뜨리는 래퍼(단위 오류·누락·공시 전 행·장애 삼킴·앞당긴 공시일)이고, `fault_eval.py`가 결함 하나를 수집 → `build_snapshot` → LLM이 읽는 글(층1), 수집 → PEAD 신호(층2)로 따라가며 계약 위반·미래 누수·신호 변화를 센다(`python -m aihf_eval.fault_eval`). `env.py`는 대상을 부르기 전에 3.11과 UTF-8 모드를 확인하고 임시 홈·키 변수 제거로 격리한다. 의존 방향은 `fault_eval → faults, synthetic, truth, env`이고 `truth`는 대상 코드를 부르지 않는다(대상의 정의를 따로 다시 계산한 정답이라서). `validate.py`는 수집 층이 돌려준 것만 보는 행 검사 8개(공시 전 행, 낡음, 빠진 분기, 단위 점프, 새 결측, 라벨과 숫자의 불일치 등)이고 `fault_eval`이 감지·조용한 오류·오탐을 센다. `llm_eval.py`는 대상의 `BuffettAgent`를 진짜 코드 경로로 돌리되 모델만 우리 어댑터(`ClaudeClient`, 대상의 `LLMClient` 프로토콜을 `claude-haiku-5-5`로 구현, 토큰 집계와 비용 상한)로 바꿔, 사례마다 깨끗한 글 2번과 결함 글 1번의 답을 비교한다(`python -m aihf_eval.llm_eval`, 호출 전에 예상 비용을 출력하고 `--dry-run`은 호출하지 않는다). API 키는 이 저장소의 `.env`에서만 읽고 대상 코드에는 환경변수로 넘기지 않는다. 의존 방향은 `llm_eval → fault_eval, faults, synthetic, env`이다.
 
+**펀드 백테스트(마일스톤 14)**: `market.py`의 `MarketClient`가 가상 회사에 가상 일봉과 가상 지수를 붙이고(재무와 무관한 난수), `guard.py`의 `GuardedDataClient`가 `validate.py`의 경고에 따라 행을 숨기거나(`block`) 경고가 가리킨 부분만 뺀다(`repair`). `fund_eval.py`는 이들을 `가상 회사 → 주가 → 결함 → 검사기 → 대상의 backtest_fund` 순서로 겹쳐 대상의 예제 펀드를 돌리고, 깨끗한 실행과의 거리를 의견·확신·비중·장부·주문·평가액에서 잰다. 모델 답은 백테스트 전에 한 번만 받아 `AnswerStore`에 저장하고, 백테스트는 저장된 답만 읽는다. 대조군은 `AskedAgain`이 결함이 글을 바꾼 자리에서만 두 번째 답을 쓰게 해서 만든다. 의존 방향은 `fund_eval → guard, market, faults, llm_eval, synthetic, env`, `guard → validate`이다.
+
 ## 에이전트 그래프 (`agent.py`)
 
 ```mermaid
